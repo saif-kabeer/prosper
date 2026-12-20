@@ -95,7 +95,10 @@ function setUpSheet() {
   }
   var have = settingsMap_();
   DEFAULT_SETTINGS.forEach(function (pair) {
-    if (!(pair[0] in have)) settings.appendRow(pair);
+    if (pair[0] in have) return;
+    // Text format first, so 01305643235 keeps its leading zero.
+    settings.getRange(settings.getLastRow() + 1, 1, 1, 2).setNumberFormat('@')
+      .setValues([[pair[0], String(pair[1])]]);
   });
   settings.getRange('B2:B').setNumberFormat('@').setHorizontalAlignment('left');
 
