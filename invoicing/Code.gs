@@ -32,6 +32,7 @@ var DEFAULT_SETTINGS = [
   ['Send with', 'Brevo'],
   ['Sender name', 'Prosper Academy'],
   ['Sender email', 'invoices@prosper.academy'],
+  ['Copy bills to', ''],
   ['Bill number prefix', 'PA'],
   ['Template doc ID', TEMPLATE_DOC_ID],
   ['PDF folder ID', ''],
@@ -305,7 +306,7 @@ function sendTestBill() {
     'Lines': JSON.stringify([makeLine_('Test class', 'Test board \u00b7 Test teacher', 1000, 0)]) };
   var student = { 'Student': 'Test Student', 'Parent': '', 'Mode': 'Offline' };
   var pdf = makePdf_(bill, student, false);
-  sendEmail_([{ email: me, name: 'Test' }], 'Test: ' + billSubject_(bill), billText_(bill), pdf.blob);
+  sendEmail_([{ email: me, name: 'Test' }], 'Test: ' + billSubject_(bill), billText_(bill), pdf.blob, true);
   ui.alert('Test bill sent to ' + me + '.');
 }
 
@@ -414,11 +415,28 @@ function sendingProblem_() {
   return '';
 }
 
-function sendEmail_(to, subject, text, pdfBlob) {
+// Addresses in the "Copy bills to" setting, without any that already get the email.
+function copies_(cfg, to) {
+  var taken = to.map(function (t) { return t.email.toLowerCase(); });
+  var out = [];
+  String(cfg['Copy bills to'] || '').split(/[\s,;]+/).forEach(function (email) {
+    if (email && taken.indexOf(email.toLowerCase()) === -1) {
+      taken.push(email.toLowerCase());
+      out.push(email);
+    }
+  });
+  return out;
+}
+
+// Bills and receipts also go, as hidden copies, to the "Copy bills to" addresses. Test bills do not.
+function sendEmail_(to, subject, text, pdfBlob, noCopies) {
   var cfg = settingsMap_();
+  var copies = noCopies ? [] : copies_(cfg, to);
   if (String(cfg['Send with']).toLowerCase() === 'gmail') {
-    MailApp.sendEmail({ to: to.map(function (t) { return t.email; }).join(','), subject: subject, body: text,
-      name: cfg['Sender name'], attachments: [pdfBlob] });
+    var mail = { to: to.map(function (t) { return t.email; }).join(','), subject: subject, body: text,
+      name: cfg['Sender name'], attachments: [pdfBlob] };
+    if (copies.length) mail.bcc = copies.join(',');
+    MailApp.sendEmail(mail);
     return;
   }
   var payload = {
@@ -429,6 +447,7 @@ function sendEmail_(to, subject, text, pdfBlob) {
     textContent: text,
     attachment: [{ name: pdfBlob.getName(), content: Utilities.base64Encode(pdfBlob.getBytes()) }]
   };
+  if (copies.length) payload.bcc = copies.map(function (email) { return { email: email }; });
   var res = UrlFetchApp.fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'post',
     contentType: 'application/json',

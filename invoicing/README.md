@@ -45,6 +45,8 @@ Settings tab > "Send with":
 - `Brevo`: sends from `invoices@prosper.academy`. Needs a Brevo key (Prosper bills > Set Brevo key) and the DNS records Brevo lists for the domain.
 - `Gmail`: sends from the Google account that runs the script. For testing before Brevo is ready.
 
+Settings tab > "Copy bills to": addresses, separated by commas, that get a hidden copy of every bill and receipt. Test bills are not copied.
+
 ## Rebuild the template
 
 Only needed if the layout changes.
