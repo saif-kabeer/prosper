@@ -281,13 +281,16 @@ function markPaidAndSendReceipt() {
 
   var problem = sendingProblem_();
   if (problem) { ui.alert('Marked paid. Receipt not sent.\n\n' + problem); return; }
+  var extra = ui.prompt('Message with the receipt', 'A line to put at the top of the email. Leave empty if none.',
+    ui.ButtonSet.OK_CANCEL);
+  if (extra.getSelectedButton() !== ui.Button.OK) { ui.alert('Marked paid. Receipt not sent.'); return; }
   try {
     var s = indexBy_(readTab_('Students'), 'Student')[b['Student']];
     if (!s) throw new Error('student not found in Students tab');
     var to = recipients_(s);
     if (!to.length) throw new Error('no email for student or parent');
     var pdf = makePdf_(b, s, true);
-    sendEmail_(to, 'Prosper Academy receipt ' + b['Bill no'] + ' for ' + b['Student'], receiptText_(b), pdf.blob);
+    sendEmail_(to, 'Prosper Academy receipt ' + b['Bill no'] + ' for ' + b['Student'], receiptText_(b, extra.getResponseText().trim()), pdf.blob);
     setBillCells_(b._row, { 'Receipt sent on': new Date(), 'Receipt PDF': pdf.url, 'Note': '' });
     ui.alert('Marked paid. Receipt sent to ' + to.map(function (t) { return t.email; }).join(' and ') + '.');
   } catch (err) {
@@ -495,14 +498,14 @@ function billText_(b) {
     '', cfg['Payment note'], '', cfg['Sender name']].join('\n');
 }
 
-function receiptText_(b) {
+function receiptText_(b, extra) {
   var cfg = settingsMap_();
   var lines = JSON.parse(b['Lines'] || '[]');
   var total = lines.reduce(function (sum, l) { return sum + l.amount; }, 0);
   var what = b['Type'] === 'Admission' ? 'the admission fee' : monthLabel_(monthKey_(b['Month']));
-  return ['Hello,', '', 'We received Tk ' + fmt_(total) + ' by ' + paidBy_(b['Method']) + ' on ' +
+  return ['Hello,', ''].concat(extra ? [extra, ''] : []).concat(['We received Tk ' + fmt_(total) + ' by ' + paidBy_(b['Method']) + ' on ' +
     longDate_(b['Paid on'] || new Date()) + ' for ' + b['Student'] + ', ' + what + '.',
-    'The receipt is attached.', '', 'Thank you.', cfg['Sender name']].join('\n');
+    'The receipt is attached.', '', 'Thank you.', cfg['Sender name']]).join('\n');
 }
 
 // ---------- Helpers ----------
